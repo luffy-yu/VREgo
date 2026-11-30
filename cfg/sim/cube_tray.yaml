@@ -1,0 +1,187 @@
+# =============================================================================
+# Simulated evaluation -- cube_tray (task 1), right arm, PICO 4 Ultra takes
+# =============================================================================
+# A green 5 cm cube is picked up and set down on a white tray. The sections policy / control /
+# perception / robot are what the policy's control loop reads (inference/); sim and episode
+# describe the simulated rig (sim/). cube_tray_aria.yaml is the same task for Aria takes.
+#
+# Object keys are the preprocessing config's (cfg/preprocess/tasks/cube_tray.yaml):
+# obj1 = cube (the anchor), obj2 = tray.
+
+# ---- POLICY ----------------------------------------------------------------
+policy:
+  ckpt: "./runs/cube_tray/bulk/pico40/latest.pt"
+  num_inference_steps: 20
+
+# ---- CONTROL ---------------------------------------------------------------
+control:
+  control_hz: 10.0
+  exec_horizon: 8
+  done_threshold: 0.80
+  alpha_pos: 0.50
+  alpha_rot: 0.50
+  max_pos_step: 0.05
+  # NOT the reference template's 0.50. The grasp channel is trained as a flow-matching target
+  # of 0 (open) / 1 (closed), but ICTPolicy.infer returns sigmoid(channel), so "open" comes out
+  # as sigmoid(0) = 0.5 -- exactly on the template's threshold. The midpoint of the two
+  # targets is channel = 0.5, i.e. sigmoid = 0.622 (on the reference's held-out recording,
+  # 94.2 % agreement with the labels against 80.5 %). See scripts/eval_openloop.py.
+  grasp_threshold: 0.622
+
+# ---- PERCEPTION ------------------------------------------------------------
+perception:
+  anchor_key: "obj1"
+  n_init_frames: 5
+  latch_dist_thresh: 0.20
+  # How a grasped object's token behaves: "datasetgen" is what preprocess/DatasetGen.py does to
+  # the training data -- the anchor is NEVER attached to the hand; another object is, if it is
+  # within latch_dist_thresh of the hand when the grasp closes. ("template" is the reference
+  # template's latch_objects(), which attaches the nearest object INCLUDING the anchor.)
+  latch_mode: "datasetgen"
+  # The simulated counterpart of the task file's DatasetGen.relocate_after_release: when the
+  # gripper lets go of an object, its token moves to where the object is (sim/run_sim.py).
+  relocate_after_release: true
+  # Locate the objects as seen with the arm out of the way. The demonstrator's hand starts
+  # 30 cm above the table between the camera and the cube; an arm waiting there hides part
+  # of the scene from the head camera, and preprocessing located the objects before any hand
+  # was in view.
+  locate_without_robot: true
+  # Mask erosion before keypoints are sampled on the outline, px: set so that the simulated
+  # keypoint clouds have the size of the recorded ones (over the five pilot takes -- cube,
+  # long side x height: recorded 5.9 x 4.5 cm; simulated 7.0 x 4.9 at 1 px, 6.5 x 4.8 at 3,
+  # 5.9 x 4.5 at 5, 5.4 x 4.3 at 7). See sim/perception.py.
+  mask_erosion_px: 5
+  kptsselector_cfg_path: "./cfg/preprocess/base/KptsSelector.yaml"
+  depthlifter_cfg_path: "./cfg/preprocess/base/DepthLifter.yaml"
+  visualkpts_cfg_path: "./cfg/preprocess/base/VisualKpts.yaml"
+
+# ---- ROBOT -----------------------------------------------------------------
+robot:
+  sides: ["right"]
+  T_align:                      # Aria-MPS hand <- Trossen EE, as in the reference template
+    - [-1.0,  0.0,  0.0,  0.0]
+    - [ 0.0,  0.0,  1.0,  0.0]
+    - [ 0.0,  1.0,  0.0,  0.0]
+    - [ 0.0,  0.0,  0.0,  1.0]
+  # Tool point ahead of the flange, m: the point made to coincide with the demonstrator's
+  # pinch point (midpoint of the thumb and index fingertips). The pads' center is 0.148 m from
+  # the flange, so this puts the pads 3.2 cm beyond the tool point -- 2.3 cm below it at the
+  # 45 deg the gripper is held at when it closes. Why that much:
+  #   - the wearer pinches the cube by its top edges. At the grasp the pinch point is
+  #     2.5 +- 0.7 cm above the cube's keypoint centroid (five pilot takes), i.e. 5.4 cm above
+  #     the table, 0.4 cm above the cube's top face, and up to 6.3 cm in one take;
+  #   - soft fingertips hold a cube by its top centimeter. The gripper's pads are rigid and
+  #     16 mm long: 1.1 cm high at 45 deg. They hold only if that whole patch is on a side
+  #     face, so it is placed where it still is for a pinch point 2 sd above the mean:
+  #     (5.4 + 1.3) - drop + 0.57 <= 5.0 cm  ->  drop >= 2.27 cm  ->  3.2 cm along the gripper.
+  # With 0.131 (pads 1.7 cm beyond the tool point) the replayed takes whose pinch point is
+  # 6.0-6.4 cm above the table close on the cube's top 4-8 mm and lose it (2 of 5;
+  # sim/replay_demo.py).
+  t_flange_tool: 0.116
+  # Gripper pitched down relative to the hand frame, deg. The wearer reaches down onto the
+  # cube and pinches its top edges: at the grasp the hand frame is already pitched 30 +- 2 deg
+  # down (five pilot takes). 15 deg more puts the gripper at 45 deg to the table -- and is the
+  # steepest setting the arm can follow: sim/check_reach.py --scan, pilot takes 000 and 002,
+  # reachable % of the recorded hand poses (whole take / from 1 s before the grasp on), base
+  # on the table:
+  #
+  #     pitch    cube 0.28 m    0.34 m     0.40 m  from the base
+  #       0        99/100      100/100    100/100
+  #      15        94/100      100/100     92/ 88
+  #      30        93/100       86/ 89     80/ 72
+  #      45        74/ 88       63/ 71     54/ 59
+  #
+  # (At 45 deg the wrist joint sits on its -90 deg limit; raising the base 16 cm recovers
+  # 91-93 % at best.) At 15 deg and 0.34 m, all five takes, every pose: 100, 100, 100, 100
+  # and 98.6 % (two poses at the start of take 004).
+  tool_pitch_deg: 15.0
+  # Height floor for the tool point above the table, m. The pads reach 2.8 cm below the
+  # tool point, so 3.6 cm keeps them 8 mm clear of the table. No recorded pinch point is that
+  # low (lowest: 4.3 cm).
+  safe_z_above_table: 0.036
+  # What get_gripper() reports: "commanded", the last open/close command (0/1), as the
+  # training data's grasp flag is binary.
+  gripper_state: "commanded"
+  # A target with no exact IK solution: "closest" moves to the nearest reachable pose.
+  ik_fallback: "closest"
+  # The gripper takes the hand's approach direction but not its roll about it (sim/arm.py).
+  # Copying the roll, the gripper held the cube tilted (the hand is rolled 20-35 deg at the
+  # grasp in the pilot takes), and a cube let go tilted onto the studs tips off them: 2 of the
+  # 6 PICO two-move replays. Same for both devices. The policy is still told the roll it asked
+  # for, so the gripper drawn into its image is rolled as in the training images.
+  level_jaws: true
+
+# ---- SIMULATED RIG ---------------------------------------------------------
+sim:
+  timestep: 0.002
+  base_height: 0.0              # the arm's base on the table top
+  camera:
+    w: 640                      # the PICO path's image: 640x480, f = 407 px (76 deg across)
+    h: 480
+    f: 407.0
+    # Used only by the "nominal" layout; demo layouts take the camera pose from the recording.
+    pos: [0.585, 0.42, 0.47]
+    pitch_deg: 50.0
+  table:
+    size: [1.6, 1.6]
+    thickness: 0.04
+    center: [0.50, 0.15]
+    # Colors here are chosen for how they RENDER (the scene's lights add up to about 1.45 on
+    # a surface facing up): a light counter, a white tray on it, as in the recordings.
+    rgba: [0.55, 0.54, 0.51, 1.0]
+  layout:
+    reference: "obj1"           # the object that stands at nominal_xy, in front of the arm
+    nominal_xy: [0.34, 0.0]
+    # The camera of sheet layouts (run_sim --layout sheet:cfg/layouts/cube_tray_shared.csv, the
+    # 100 shared layouts): where this device's training takes put the head relative to the
+    # sheet, written by python -m sim.sheet_camera (the experiment runner's cameras stage).
+    sheet_camera: "cfg/layouts/cube_tray_camera_pico.json"
+  objects:
+    # centroid_height: how far above the table an object's keypoint centroid lies -- what
+    # sim/perception.py measures for it in these scenes. A recording's table is put that far
+    # below its objects' centroids, so the simulated objects are seen at the recorded heights.
+    obj1:                       # 3D-printed calibration cube, measured: 5 cm, 38 g
+      kind: "box"
+      name: "cube"
+      size: [0.05, 0.05, 0.05]
+      mass: 0.038
+      friction: 1.0
+      rgba: [0.13, 0.42, 0.17, 1.0]
+      centroid_height: 0.029
+      # Heading taken from the tray's. The cube's own cannot be read off twenty keypoints on a
+      # 5 cm outline (it comes out anywhere within +-15 deg between takes of one arrangement),
+      # and the recording protocol stands it square to the tray.
+      yaw_from: "obj2"
+      nominal_xy: [0.34, 0.0]
+    obj2:                       # white tray, measured: 26 x 18 cm outside, 25 x 16.5 cm floor, rim 1.2 cm, 155 g
+      kind: "tray"
+      name: "tray"
+      outer: [0.26, 0.18]
+      inner: [0.25, 0.165]
+      rim_height: 0.012
+      floor_thickness: 0.003    # not measured; a thin moulded tray
+      mass: 0.155
+      friction: 1.0
+      rgba: [0.70, 0.70, 0.69, 1.0]
+      centroid_height: 0.010
+      nominal_xy: [0.61, -0.065]
+
+# ---- TASK ------------------------------------------------------------------
+task:
+  steps:
+    - {pick: "obj1", onto: "obj2"}
+
+# ---- EPISODE ---------------------------------------------------------------
+episode:
+  max_iters: 110                # policy calls; each executes exec_horizon steps of 1/control_hz s
+  # Where the hand starts, relative to the cube (table axes: +x = the camera's left, +y =
+  # towards the camera, third number = height above the table), and how it is held: heading
+  # about the vertical, fingers tipped down (pitch), turned about its own length (roll); a
+  # level hand pointing to the camera's left is 0, 0, 0. Means of the first training frame of
+  # the five pilot takes (sd 3.5, 1.9, 1.7 cm; 5, 9, 6 deg).
+  start_tool:
+    relative_to: "obj1"
+    offset: [0.01, 0.12, 0.335]
+    yaw_deg: -28.6
+    pitch_deg: -9.3
+    roll_deg: -24.7

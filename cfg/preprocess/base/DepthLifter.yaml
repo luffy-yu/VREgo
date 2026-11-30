@@ -1,0 +1,13 @@
+# ==============================================================================
+# DepthLifter Configuration (preprocess/DepthLifter.py)
+# How the simulated robot lifts an object's outline keypoints into 3D with the rendered depth
+# (sim/perception.py)
+# ==============================================================================
+
+# Number of frames to median-filter depth for noise robustness
+# Set to 1 to disable median filtering (use the first frame only)
+depth_median_frames: 5
+
+# Valid depth range (meters) — readings outside this range are discarded
+min_valid_depth_m: 0.1
+max_valid_depth_m: 3.0

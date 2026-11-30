@@ -1,0 +1,49 @@
+# cube_tray_aria -- task 1, Project Aria takes: cube_tray.yaml with the values that may differ
+# between the devices, set from the Aria pilot takes by the same rule as the PICO's.
+# Everything else is identical; see cube_tray.yaml for where each value comes from.
+
+AriaCam:
+  cam_size:
+    rgb:
+      w: 640
+      h: 480
+      fov: 90
+
+AriaHands:
+  hand_selection: "right"
+  grasp_threshold_per_take: true
+  grasp_threshold: 0.075
+  grasp_open_until_in_view: true
+  grasp_min_run_frames: 20
+
+AriaPhases:
+  # What counts as standing still: the lowest values at which every pilot take is one
+  # standstill from the stop to its end. On the seven Aria pilot takes (trimmed by
+  # scripts/aria_frames_auto.py) that is 0.08 m/s with the base angular threshold; at
+  # 0.05 m/s five of them split. The head moved at up to 5-9 cm/s during the manipulation
+  # (the PICO pilot's operator: 9-11, hence 0.10 and 0.30 there).
+  v_stop_thresh: 0.08
+  w_stop_thresh: 0.15
+
+# CoTracker: the base values, as in the reference -- a window of two seconds of the walk-up
+# (object_centric_max_frames 60 at 30 fps), keypoints picked in its first frame (ref_idx 0).
+# An Aria has one camera; it needs the walk to locate the objects.
+
+DINOSAM:
+  dinosam_prompt:
+    obj1: "a green cube ."
+    obj2: "a white plate ."
+    arm: "human arms . human hands ."
+  video_step: 15
+
+CamTriangulator:
+  kpt_outlier_mad: 3.0
+
+VisualKpts:
+  objects_from_record: ["obj2"]
+
+DatasetGen:
+  # After every release, the object the hand carried is found again in the frames that show
+  # it uncovered and its record is moved, on the table plane, to where the camera sees it
+  # (VREgo option, off by default; preprocess/DatasetGen.py compute_relocations).
+  relocate_after_release: true

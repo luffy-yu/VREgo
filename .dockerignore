@@ -1,0 +1,9 @@
+# The image copies only requirements.txt and setup.sh; the repository is bind-mounted at run
+# time. Keep the build context small.
+.git
+data
+runs
+outputs
+**/__pycache__
+*.pyc
+preprocess/aria_devignetting_masks

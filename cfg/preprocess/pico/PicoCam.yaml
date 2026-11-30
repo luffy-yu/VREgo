@@ -1,0 +1,39 @@
+# ==============================================================================
+# PICO 4 Ultra Camera Configuration (EgoKit source)
+# ==============================================================================
+
+# Frame rate for exported visualization videos. Frame TIMING (and therefore every
+# velocity) comes from the episode itself, not from this value.
+fps: 30
+
+# Which eye of the stereo see-through pair becomes the 'rgb' stream.
+# "left" = camera0, "right" = camera1.
+eye: "left"
+
+# --- Output image size -------------------------------------------------------
+# The PICO eye image is 1280x960 and already rectified, so it is only RESIZED:
+# there is no virtual-pinhole re-projection and no `fov` setting. The field of
+# view is the camera's own (76.4 x 61.1 deg); K is scaled to match the size.
+#
+# 640x480 is the size the pipeline works at (the reference's released data) and an exact 2x
+# downsample. Use 1280x960 for native resolution -- it roughly quadruples disk
+# use and DINO/SAM/LaMa time, in exchange for halving the pixel angular error
+# that object triangulation depends on.
+#
+# The aspect ratio must stay 4:3; anything else is rejected rather than stretched.
+cam_size:
+  rgb:
+    w: 640
+    h: 480
+
+# --- Stereo triangulation of objects -------------------------------------------
+# The reference pipeline places objects by triangulating tracked keypoints over the ~2 s before the hands
+# arrive, which needs the wearer to WALK UP to the scene (an Aria has one RGB camera). The
+# PICO's second eye, 64 mm away and row-aligned with the first, supplies that parallax in
+# every frame. With this on, each view handed to the upstream triangulator is joined by the
+# same instant seen through the other eye. See preprocess/PicoStereo.py.
+stereo:
+  enabled: true
+  patch_half_px: 12            # matching window half-size at native resolution (25 x 25 px)
+  min_ncc: 0.6                 # reject weaker matches
+  depth_range_m: [0.15, 2.5]   # disparity search range, as depth

@@ -1,0 +1,92 @@
+# Task 2 (cube_stack), the 40-take policy retrained on rewritten records (VREgo's final
+# task-2 policy): the recipe of ../bulk/pico40.yaml, on the records scripts/rewrite_records.py
+# writes to data/rewritten/cube_stack/pico. During each hold the hand is moved onto the held
+# object's center, it comes down onto an object from straight above (a pre-grasp waypoint
+# 6 cm up) and leaves upwards, the open hand stays above objects in transit (the clearance
+# faded out and rate-limited), and a time warp keeps a frame only once the hand has moved
+# 1.5 mm, or near a change of the grasp label (74 % of the frames remain). The images are
+# not rewritten: the records' image paths point at data/bulk/.
+# Evaluate it with the execution rules: python -m sim.run_sim ... --rules (sim/execution_rules.py).
+#   python -m training.FlowMatchingTrainer --task cube_stack --exp rewritten --job pico40
+
+# ---- Optimization & Schedule ----
+epochs: 400
+batch_size: 32
+lr: 1.0e-4
+weight_decay: 1.0e-2
+grad_clip: 1.0
+use_lr_schedule: True
+warmup_steps: 200
+min_lr_ratio: 0.05
+use_amp: True
+
+# ---- EMA ----
+use_ema: True
+ema_decay: 0.999
+
+# ---- Model Hyperparams ----
+num_inference_steps: 20
+model_h_weighting: "uniform"
+model_h_beta: 0.0
+patch_size: 16
+vision_embed_dim: 384
+num_decoder_layers: 6
+num_heads: 8
+mlp_ratio: 4.0
+dropout: 0.05
+
+# ---- Evaluation ----
+eval_every: 5
+vis_eval_every: 1000
+
+# ---- Augmentations ----
+use_legacy_rng: True
+enable_augmentation: True
+enable_aug_img: True
+enable_aug_rrc: True
+enable_aug_target_jittering: True
+enable_aug_cutout: True
+enable_aug_interpolation: True
+enable_aug_temporal_stride: False
+
+# ---- Data & Task ----
+single_hand: True
+single_hand_side: "right"
+hand_tracking_method: "aria_mps"      # entities.hands: the device's own hand tracking
+data_root: "./data/rewritten"
+data_sources:
+  pico: 40
+eval_source: "pico"
+seed: 7
+num_workers: 8
+
+# ---- Paradigm Ablations ----
+pred_horizon: 50
+img_name: "rgb_WoArm_WArmObjKpts.png"
+image_size: [240, 320]
+centric_mode: "object_centric"
+frame_mode: "camera_frame"
+action_mode: "absolute"
+max_ict: 8
+
+# ---- Model Ablations ----
+use_region_attn: True
+use_ot_cfm: False
+use_pre_norm: True
+use_ctx_norm: True
+use_done_in_flow: False
+use_legacy_image_loading: True
+
+# ---- Loss Weights ----
+w_flow: 1.0
+w_pos: 5.0
+w_rot: 1.0
+w_g: 10.0
+w_done: 0.2
+
+# ---- Aux -----
+use_aux_obj_dynamics: False
+use_aux_visual_foresight: False
+w_foresight: 20.0
+use_aux_temporal_contrastive: False
+w_contrastive: 0.1

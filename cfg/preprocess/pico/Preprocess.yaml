@@ -1,0 +1,28 @@
+# ==============================================================================
+# Master Preprocessing Config -- EgoKit / PICO 4 Ultra source
+# ==============================================================================
+# Used by preprocess/PicoPreprocess.py. Identical to cfg/preprocess/base/Preprocess.yaml
+# except for the camera config, which is the only device-specific one.
+#
+# The key is still called `AriaCam_path` on purpose: later stages read `cfg.AriaCam.fps`,
+# so keeping the key name is what lets them run unmodified.
+#
+# Per-task overrides still come from cfg/preprocess/tasks/<task>.yaml (--task <task>),
+# resolved relative to this file exactly as for the Aria config.
+
+AriaCam_path: "./cfg/preprocess/pico/PicoCam.yaml"
+
+# Hand processing, SLAM kinematics and phase segmentation are the upstream modules,
+# running on MPS-shaped records built from the headset's own tracking.
+AriaHands_path: "./cfg/preprocess/base/AriaHands.yaml"
+AriaPhases_path: "./cfg/preprocess/base/AriaPhases.yaml"
+AriaSlam_path: "./cfg/preprocess/base/AriaSlam.yaml"
+
+DINOSAM_path: "./cfg/preprocess/base/DINOSAM.yaml"
+KptsSelector_path: "./cfg/preprocess/base/KptsSelector.yaml"
+CoTracker_path: "./cfg/preprocess/base/CoTracker.yaml"
+CamTriangulator_path: "./cfg/preprocess/base/CamTriangulator.yaml"
+
+Lama_path: "./cfg/preprocess/base/Lama.yaml"
+VisualKpts_path: "./cfg/preprocess/base/VisualKpts.yaml"
+DatasetGen_path: "./cfg/preprocess/base/DatasetGen.yaml"

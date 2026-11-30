@@ -1,0 +1,38 @@
+{
+ "task": "cube_stack",
+ "count": 100,
+ "seed": 102,
+ "zone_cm": 12.0,
+ "distance_cm": [
+  24.0,
+  30.0
+ ],
+ "angle_deg": 25.0,
+ "behind_cm": [
+  10.0,
+  14.0
+ ],
+ "min_gap_cm": 3.0,
+ "grid_cm": 0.5,
+ "objects": {
+  "obj1": "tray",
+  "obj2": "block",
+  "obj3": "cube"
+ },
+ "dry_run_layouts": {
+  "furthest left": 22,
+  "furthest right": 3,
+  "nearest the wearer": 17,
+  "furthest away": 1
+ },
+ "bounds_cm": [
+  1.5,
+  59.3,
+  2.5,
+  52.5
+ ],
+ "O_cm": [
+  50.0,
+  27.5
+ ]
+}

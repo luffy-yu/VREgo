@@ -1,0 +1,108 @@
+# cube_tray -- task 1, PICO 4 Ultra takes: a green 5 cm cube is picked up with the right hand
+# and set down on a white 26 x 18 cm tray. cube_tray_aria.yaml is the same task for Project
+# Aria takes.
+#
+# Camera geometry is 640x480 at 90 deg. The Aria path needs it spelled out because
+# base/AriaCam.yaml ships 1920x1280; the PICO path reads its own camera file
+# (cfg/preprocess/pico/PicoCam.yaml), also 640x480.
+#
+# Both objects use the `upright` frame (preprocess/ObjectFrame.py): a cube has no axes the
+# keypoints could give, and with `upright` every object carries its position and the
+# direction of gravity, nothing else. The cube therefore has to be placed the same way in
+# every take: square to the table edge, Y face towards the wearer.
+#
+# Several values below were set on the PICO pilot takes (one operator, standing at a kitchen
+# counter). Each says what it was derived from, so it can be re-derived elsewhere.
+
+AriaCam:
+  cam_size:
+    rgb:
+      w: 640
+      h: 480
+      fov: 90
+
+AriaHands:
+  hand_selection: "right"
+  # The hand counts as closed below a thumb-index fingertip distance. The base value, 0.105,
+  # suits the reference's demonstrators (about 14 cm open, 6-8.5 cm holding the roll). Here the
+  # threshold is set per take, half-way between that take's own holding and open readings
+  # (VREgo option, off by default; preprocess/AriaHands.py). One number for all takes does
+  # not hold: over the eleven PICO pilot takes of one operator the open hand reads
+  # 7.6-9.6 cm and a hold on the 5 cm cube or block 2.1-6.5 cm, and at 0.075 an open hand at
+  # 7.6-8.5 cm was labeled closed for a second or two at a time. The rule gave these takes
+  # 5.1-7.9 cm. What a take was given is in its preprocess/aria_hands_grasp.json;
+  # scripts/check_take.py prints it.
+  grasp_threshold_per_take: true
+  # ... and this is the fallback for a take in which two states cannot be told apart.
+  grasp_threshold: 0.075
+  # The hand counts as open until its fingertips are inside the image (VREgo option, off by
+  # default). The headset tracks the hand two to three seconds before the camera sees it,
+  # hanging relaxed below the picture, and it reads as closed then.
+  grasp_open_until_in_view: true
+  # No closed or open stretch shorter than this many frames (VREgo option, off by default).
+  # With so little room between open and holding, the label flickers for a few frames
+  # as the hand enters the view and just before a real grasp; each flicker attaches the
+  # nearest object to the hand too early.
+  grasp_min_run_frames: 20
+
+AriaPhases:
+  # What counts as standing still. An operator who stands at a counter and reaches across it
+  # moves the head at up to 9-11 cm/s during the manipulation; the reference's demonstrators
+  # stay under 2. With the base values (0.03 m/s, 0.15 rad/s) every pilot take was cut into
+  # three to five pieces; with these each is one.
+  v_stop_thresh: 0.10
+  w_stop_thresh: 0.30
+
+CoTracker:
+  # Which frames the objects are located in: the last second of the walk-up, starting from
+  # its last frame. The base values (two seconds, starting from the first) assume the wearer
+  # looks at the objects all the way in. In the PICO pilot one take in three starts the
+  # walk-up looking at the floor, and the objects only come into view in the last second.
+  # One second of walking is too little parallax for a single camera; the PICO's second eye
+  # supplies it. Aria takes need the wearer to look at the objects for the full two seconds.
+  #
+  # ref_idx is 29, not -1, although base/CoTracker.yaml recommends -1 for "the last frame of
+  # the window": Preprocess.py indexes the 30-frame window with it, the CoTracker stage
+  # indexes the window PLUS the whole manipulation, so -1 starts the tracks from the last
+  # frame of the take, with keypoints picked 500 frames earlier. 29 means the same frame to
+  # both, as long as max and min window length are equal (30).
+  object_centric_max_frames: 30
+  ref_idx: 29
+
+DINOSAM:
+  # The wording was chosen on the pilot takes, where the tray stands on a white countertop.
+  # "a white tray ." returns the countertop as well (and every box above the threshold is
+  # merged into one mask); "a white plate ." returns the tray alone, at 0.69-0.89.
+  dinosam_prompt:
+    obj1: "a green cube ."              # the picked object is obj1, the fixed reference
+    obj2: "a white plate ."
+    arm: "human arms . human hands ."
+  # Segmentation (preprocess/Sam2VideoBackend.py): Grounding DINO + SAM 2 on every frame of the
+  # window the objects are located in and on every 15th frame after it, SAM 2's video predictor
+  # in between. On 13 bulk takes it located the same objects, with the same gates and replays,
+  # as segmenting every frame on its own, in a quarter to a third of the time.
+  video_step: 15
+
+CamTriangulator:
+  # Drop keypoints further from their object's median point than this many times the median
+  # such distance, if they also have no other keypoint near them (VREgo option, off by
+  # default). On one pilot take two of the cube's twenty keypoints lay 12 and 31 cm from the
+  # rest and moved its position by a centimeter.
+  kpt_outlier_mad: 3.0
+
+VisualKpts:
+  # Which objects are drawn into the training images where their record has them, not where
+  # the point tracker follows them (VREgo option, off by default; preprocess/VisualKpts.py).
+  # The tray: it stands still, so its record is where it is in every frame. Not the cube: it
+  # is obj1, the reference object, which the record never moves, so once it is picked up
+  # only the tracks know where it is. It is the first thing the hand touches, so it does not
+  # wait long enough to be lost.
+  objects_from_record: ["obj2"]
+
+DatasetGen:
+  # After every release, the object the hand carried is found again in the frames that show
+  # it uncovered and its record is moved, on the table plane, to where the camera sees it
+  # (VREgo option, off by default; preprocess/DatasetGen.py compute_relocations). Where the
+  # hand record leaves a carried object depends on when the grasp label switches, and that was
+  # 0.3-2.8 cm off on the PICO pilot takes and up to 40 cm on the Aria's.
+  relocate_after_release: true

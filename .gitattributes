@@ -1,0 +1,5 @@
+# The code runs in a Linux container (docker/), also when the repository is checked out on
+# Windows: keep LF endings in the working tree, or bash fails on "$'\r': command not found".
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf

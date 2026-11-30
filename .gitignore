@@ -1,0 +1,12 @@
+# data/ and runs/ are Docker volumes mounted over these paths (see docker/run.sh); on the host
+# they are empty mount points.
+data/
+runs/
+outputs/
+
+# Downloaded on first run by preprocess/AriaCam.py
+preprocess/aria_devignetting_masks/
+devignetting_masks.zip
+
+__pycache__/
+*.pyc

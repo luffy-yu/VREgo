@@ -1,0 +1,169 @@
+# =============================================================================
+# Simulated evaluation -- cube_stack (task 2), right arm, PICO 4 Ultra takes
+# =============================================================================
+# Two moves: the red LEGO block is put on the white tray, then the green 5 cm cube is set
+# down on the block's four studs. The rig, the camera and the cube and tray are
+# cfg/sim/cube_tray.yaml's; see there for every value that is merely repeated here.
+#
+# Object keys are the preprocessing config's (cfg/preprocess/tasks/cube_stack.yaml):
+# obj1 = tray (the anchor: the one object that is never picked up), obj2 = block, obj3 = cube.
+
+# ---- POLICY ----------------------------------------------------------------
+policy:
+  ckpt: "./runs/cube_stack/rewritten/pico40/latest.pt"
+  num_inference_steps: 20
+
+# ---- CONTROL ---------------------------------------------------------------
+control:
+  control_hz: 10.0
+  exec_horizon: 8
+  done_threshold: 0.80
+  alpha_pos: 0.50
+  alpha_rot: 0.50
+  max_pos_step: 0.05
+  grasp_threshold: 0.622
+
+# ---- PERCEPTION ------------------------------------------------------------
+perception:
+  anchor_key: "obj1"
+  n_init_frames: 5
+  latch_dist_thresh: 0.20
+  # "datasetgen": the anchor (the tray) is never attached to the hand; the block, then the
+  # cube, are attached while the gripper is closed on them and stay where it opens. That is
+  # what preprocess/DatasetGen.py did to these recordings.
+  latch_mode: "datasetgen"
+  # The simulated counterpart of the task file's DatasetGen.relocate_after_release: when the
+  # gripper lets go of an object, its token moves to where the object is (sim/run_sim.py).
+  relocate_after_release: true
+  locate_without_robot: true
+  mask_erosion_px: 5
+  kptsselector_cfg_path: "./cfg/preprocess/base/KptsSelector.yaml"
+  depthlifter_cfg_path: "./cfg/preprocess/base/DepthLifter.yaml"
+  visualkpts_cfg_path: "./cfg/preprocess/base/VisualKpts.yaml"
+
+# ---- ROBOT -----------------------------------------------------------------
+robot:
+  sides: ["right"]
+  T_align:
+    - [-1.0,  0.0,  0.0,  0.0]
+    - [ 0.0,  0.0,  1.0,  0.0]
+    - [ 0.0,  1.0,  0.0,  0.0]
+    - [ 0.0,  0.0,  0.0,  1.0]
+  t_flange_tool: 0.116          # these three: see cfg/sim/cube_tray.yaml
+  tool_pitch_deg: 15.0
+  safe_z_above_table: 0.036
+  gripper_state: "commanded"
+  ik_fallback: "closest"
+  # The gripper takes the hand's approach direction but not its roll about it (sim/arm.py).
+  # Copying the roll, the gripper held the cube tilted (the hand is rolled 20-35 deg at the
+  # grasp in the pilot takes), and a cube let go tilted onto the studs tips off them: 2 of the
+  # 6 PICO two-move replays. The policy is still told the roll it asked for (sim/arm.py).
+  level_jaws: true
+
+# ---- SIMULATED RIG ---------------------------------------------------------
+sim:
+  timestep: 0.002
+  base_height: 0.0
+  camera:
+    w: 640
+    h: 480
+    f: 407.0
+    pos: [0.60, 0.46, 0.50]
+    pitch_deg: 45.0
+  table:
+    size: [1.6, 1.6]
+    thickness: 0.04
+    center: [0.50, 0.15]
+    rgba: [0.55, 0.54, 0.51, 1.0]         # colors: see cfg/sim/cube_tray.yaml
+  layout:
+    # The block, the first thing picked up, stands in front of the arm -- nearer than the cube
+    # of cube_tray (0.34 m), because the tray is 31-37 cm further out and the cube 5 cm nearer:
+    # sim/check_reach.py --scan, both pilot takes, reachable % of the recorded hand poses with
+    # the base on the table: block at 0.22 m 100, 0.26 m 97, 0.30 m 88, 0.34 m 80.
+    reference: "obj2"
+    nominal_xy: [0.22, 0.02]
+    # The camera of sheet layouts (run_sim --layout sheet:cfg/layouts/cube_stack_shared.csv, 100
+    # layouts no take recorded, seed 102): where the training takes put the head relative to
+    # the sheet, written once by python -m sim.sheet_camera before any policy runs on them (as in
+    # cube_tray.yaml).
+    sheet_camera: "cfg/layouts/cube_stack_camera_pico.json"
+  objects:
+    obj1:
+      kind: "tray"
+      name: "tray"
+      outer: [0.26, 0.18]
+      inner: [0.25, 0.165]
+      rim_height: 0.012
+      floor_thickness: 0.003
+      mass: 0.155
+      friction: 1.0
+      rgba: [0.70, 0.70, 0.69, 1.0]
+      centroid_height: 0.010
+      # nominal_xy (here and below): the made-up arrangement of the "nominal" layout, which
+      # only the scripted check (sim/check_objects.py) uses. Recorded arrangements come from
+      # the recordings, placed by sim.layout above.
+      nominal_xy: [0.60, -0.01]
+    obj2:                       # LEGO block on its plate, measured: 49 g; plate 6.3 x 6.3 x 0.6 cm,
+      kind: "studded_block"     # block 4.7 x 4.7 x 3.3 cm, four studs 1.5 cm across, 0.6 cm high, 2.5 cm apart
+      name: "block"
+      base: [0.063, 0.063, 0.006]
+      body: [0.047, 0.047, 0.033]
+      studs: {count: [2, 2], spacing: 0.025, diameter: 0.015, height: 0.006}
+      mass: 0.049
+      friction: 1.0
+      rgba: [0.52, 0.07, 0.07, 1.0]
+      base_rgba: [0.05, 0.05, 0.05, 1.0]
+      centroid_height: 0.030
+      yaw_from: "obj1"
+      nominal_xy: [0.30, 0.02]
+    obj3:
+      kind: "box"
+      name: "cube"
+      size: [0.05, 0.05, 0.05]
+      mass: 0.038
+      friction: 1.0
+      rgba: [0.13, 0.42, 0.17, 1.0]
+      centroid_height: 0.029
+      yaw_from: "obj1"
+      nominal_xy: [0.25, -0.10]
+
+# ---- TASK ------------------------------------------------------------------
+task:
+  steps:
+    - {pick: "obj2", onto: "obj1"}        # the block onto the tray's floor
+    - {pick: "obj3", onto: "obj2"}        # the cube onto the block's studs
+
+# ---- RULES -----------------------------------------------------------------
+# VREgo's rules for executing the policy's output on this two-move task, used with run_sim --rules
+# (sim/execution_rules.py, where each is described). The five switches are the rows of the paper's
+# ladder, cumulative: rules.from_above=false, for example, gives the row before the last.
+rules:
+  commitment: true              # execute through a planned release
+  grasp: true                   # settled, snapped grasps
+  placement: true               # the held cube centered over the block, kept above the studs, released settled
+  reach: true                   # a closing short of the next object taken on to it
+  from_above: true              # approach the next object from above; extend a stalled call
+  snap_radius: 0.05             # m: how far a closing or a placement may be shifted sideways
+  settle_tol: 0.003             # m: the tool this close to its target counts as arrived
+  settle_max: 5                 # steps to wait for it at most
+  settle_hold: 2                # steps the jaws are given to shut or open
+  grasp_height: 0.03            # m: a closing no higher than this above the object's center
+  place_above: 0.01             # m: the held object must be this much higher than the target to be placed
+  place_height: 0.003           # m: kept this far above resting on the target
+  place_held: 0.06              # m: a held object further than this from the tool has slipped out
+  reach_radius: 0.12            # m: a closing this far short of the next object is taken on to it
+  approach_above: 0.035         # m: an approach stays this far above the object's top until over it
+  approach_radius: 0.06         # m: within this distance of the object sideways
+  stall_extend: 24              # steps executed when the tool has not moved since the last call
+  stall_tol: 0.003              # m: moved less than this counts as not moved
+
+# ---- EPISODE ---------------------------------------------------------------
+episode:
+  max_iters: 170                # the two takes are 882 and 949 frames; a policy call advances 8
+  # Means of the first training frame of the two pilot takes, relative to the block.
+  start_tool:
+    relative_to: "obj2"
+    offset: [0.09, 0.11, 0.40]
+    yaw_deg: -20.8
+    pitch_deg: -9.1
+    roll_deg: -33.7

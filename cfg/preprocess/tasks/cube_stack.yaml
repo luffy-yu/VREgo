@@ -1,0 +1,78 @@
+# cube_stack -- task 2, PICO 4 Ultra takes: a sequence of two moves with the right hand: the
+# red LEGO block is put on the white tray, then the green 5 cm cube is set down on the block's
+# four studs.
+#
+# Three objects, two of them moved. The tray is obj1, the anchor: the anchor is the one object
+# the pipeline never attaches to the hand (preprocess/DatasetGen.py), and the tray is the one
+# object nobody picks up. The block and the cube are attached while they are held and stay
+# where they are let go, so the block's position after the first move is where the hand
+# released it -- which is what the second move is aimed at.
+#
+# Everything else is cube_tray.yaml; see there for where each value comes from.
+
+AriaCam:
+  cam_size:
+    rgb:
+      w: 640
+      h: 480
+      fov: 90
+
+AriaHands:
+  hand_selection: "right"
+  grasp_threshold_per_take: true
+  grasp_threshold: 0.075                # the fallback
+  grasp_open_until_in_view: true
+  grasp_min_run_frames: 20
+
+AriaPhases:
+  v_stop_thresh: 0.10
+  w_stop_thresh: 0.30
+  # Task 2 is recorded standing at the table, with no walk-up: the PICO's second eye locates
+  # the objects without head motion. Task 1 keeps its walk-up, which the Aria needs. VREgo
+  # option, true unless a task file says otherwise:
+  #   - scripts/import_egokit_episode.py --frames auto keeps a take from 1.5 s before the hand
+  #     first comes into the image, and does not warn that there is no approach;
+  #   - the objects are located in the first object_centric_max_frames frames kept, and those
+  #     frames are listed once, not again with the manipulation (Preprocess.preprocess_indices);
+  #   - scripts/check_take.py drops its approach gate.
+  walk_up: false
+
+CoTracker:
+  object_centric_max_frames: 30
+  ref_idx: 29
+
+DINOSAM:
+  # "a red lego block ." and "a red lego brick ." also return the green cube standing next
+  # to it; "a red lego ." returns the block alone, at 0.71-0.78. For the tray see cube_tray.yaml.
+  dinosam_prompt:
+    obj1: "a white plate ."             # the tray: never moved, so it is the anchor
+    obj2: "a red lego ."                # moved first
+    obj3: "a green cube ."              # moved second, onto obj2
+    arm: "human arms . human hands ."
+  # Each object prompt keeps its best box only (VREgo option; off unless listed). With the cube
+  # standing right behind the block, "a green cube ." also draws a weak box on the block
+  # (0.33-0.34 against 0.82 for the cube) and "a red lego ." one on the cube; every box above
+  # 0.3 is merged into one mask, the keypoints for the cube then all landed on the block, and
+  # the cube was not located at all (in two pilot takes). The arm prompt is not listed: it
+  # names several things.
+  single_box_keys: ["obj1", "obj2", "obj3"]
+  video_step: 15
+
+CamTriangulator:
+  kpt_outlier_mad: 3.0
+
+VisualKpts:
+  # Every object is drawn into the training images where its record has it (VREgo option; see
+  # cube_tray.yaml). This task needs it: the cube waits through the whole first move, the
+  # point tracker loses it when it nears the image border or the hand passes over it, and
+  # its drawn keypoints were off it in 51-80 % of the frames of the first four pilot takes.
+  # All three objects can be listed because the reference object here, the tray, is never moved.
+  objects_from_record: true
+
+DatasetGen:
+  # After every release, the object the hand carried is found again in the frames that show
+  # it uncovered and its record is moved, on the table plane, to where the camera sees it
+  # (VREgo option, off by default; preprocess/DatasetGen.py compute_relocations). Where the
+  # hand record leaves a carried object depends on when the grasp label switches, and that was
+  # 0.3-2.8 cm off on the PICO pilot takes.
+  relocate_after_release: true
