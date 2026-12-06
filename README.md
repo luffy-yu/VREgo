@@ -133,7 +133,7 @@ The PICO takes are recorded with EgoKit's app for the PICO 4 Ultra:
 [download the APK](https://drive.google.com/file/d/1qU5-A4QHL7O5TO0ybz592ocjp1LMaFnV/view?usp=drive_link).
 
 > [!NOTE]
-> EgoKit requires a license. For a demo, contact [liuchuany@acm.org](mailto:liuchuany@acm.org).
+> This version of EgoKit requires a license. For a demo, contact [liuchuany@acm.org](mailto:liuchuany@acm.org) and provide the device ID shown within the App.
 
 [docs/RECORDING.md](docs/RECORDING.md) is the protocol the takes were recorded with: the layout
 sheets and the marks on the counter, the order of a session, one take step by step, and the log.
