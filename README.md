@@ -1,7 +1,8 @@
 # VREgo: Consumer VR Headsets for Learning Robot Manipulation from Egocentric Demonstrations
 
 [Paper](https://arxiv.org/abs/2611.07272) · [Project page](https://vrego.chuange.org/) ·
-[Dataset](https://huggingface.co/datasets/pVcixq/VREgo) · [EgoKit](https://arxiv.org/abs/2605.16797)
+[Dataset](https://huggingface.co/datasets/pVcixq/VREgo) · [EgoKit](https://arxiv.org/abs/2605.16797) ·
+[EgoKit app](https://drive.google.com/file/d/1qU5-A4QHL7O5TO0ybz592ocjp1LMaFnV/view?usp=drive_link)
 
 VREgo trains robot manipulation policies from demonstrations recorded on consumer VR headsets.
 This repository instantiates it on one such headset, the PICO 4 Ultra, recorded with
@@ -127,6 +128,12 @@ shared sheet layouts, and the placement and reach rules locate objects by their 
 simulated bodies.
 
 ## Recording your own takes
+
+The PICO takes are recorded with EgoKit's app for the PICO 4 Ultra:
+[download the APK](https://drive.google.com/file/d/1qU5-A4QHL7O5TO0ybz592ocjp1LMaFnV/view?usp=drive_link).
+
+> [!NOTE]
+> EgoKit requires a license. For a demo, contact [liuchuany@acm.org](mailto:liuchuany@acm.org).
 
 [docs/RECORDING.md](docs/RECORDING.md) is the protocol the takes were recorded with: the layout
 sheets and the marks on the counter, the order of a session, one take step by step, and the log.
