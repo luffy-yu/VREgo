@@ -1,7 +1,7 @@
 # VREgo: Consumer VR Headsets for Learning Robot Manipulation from Egocentric Demonstrations
 
 [Paper](https://arxiv.org/abs/2611.07272) · [Project page](https://vrego.chuange.org/) ·
-[Dataset](https://huggingface.co/datasets/EgoKit/VREgo) · [EgoKit](https://arxiv.org/abs/2605.16797)
+[Dataset](https://huggingface.co/datasets/pVcixq/VREgo) · [EgoKit](https://arxiv.org/abs/2605.16797)
 
 VREgo trains robot manipulation policies from demonstrations recorded on consumer VR headsets.
 This repository instantiates it on one such headset, the PICO 4 Ultra, recorded with
